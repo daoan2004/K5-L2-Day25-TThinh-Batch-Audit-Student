@@ -1,0 +1,5 @@
+lot,scope,class,param,value,reason,n_boxes,before,after,rechecked
+lo1,all,ALL,"dx,dy","-0.39,0.34",L-XY: dich ngang he thong tren ca Car (+45.0% diem LiDAR) va Cyclist (+72.2% diem LiDAR),220,Car 24158 pts / Cyc 4819 pts (gain +45%/+72%),"Car 35620 pts / Cyc 8480 pts (gain <1%, het co L-XY)",s03f49:p1; s01f59:p10
+lo3,class,Cyclist,dyaw,3.14159265,L-YAW: Cyclist quay nguoc 180 deg (70.0% cap cung truc nguoc Car <8m; xac nhan camera),38,collinear_opp_ratio=0.700 (7/10),"collinear_opp_ratio=0.300 (3/10, het co L-YAW)",s01f33:p6; s01f33:p23
+lo4,class,Car,"scale_l,scale_w,scale_h,keep_base","1.176,1.176,1.176,true","L-SIZE: Car thu nho ~0.85x giu day (med 3.54x1.49x1.27m, 0% lot Bang 4.3)",135,"med_lwh=[3.54,1.49,1.27]m; inside_t43=0.0%","med_lwh=[4.16,1.75,1.50]m; inside_t43=64.4% (het co L-SIZE)",s04f07:p2; s04f27:p9
+lo6,all,ALL,dz,-0.44,"L-Z: toan bo box bay cao ~+0.44m so voi mat duong (Car +0.518m, Cyclist +0.555m)",192,Car base-g=+0.518m (E2=71.1%); Cyc base-g=+0.555m (E2=67.8%),Car base-g=+0.078m; Cyc base-g=+0.115m (het co L-Z),s01f43:p11; s01f43:p7

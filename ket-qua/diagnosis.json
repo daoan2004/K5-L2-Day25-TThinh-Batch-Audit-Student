@@ -1,0 +1,83 @@
+{
+  "group": "TThinh",
+  "lots": {
+    "lo1": {
+      "flag": true,
+      "type": "L-XY",
+      "scope": "ALL",
+      "fix": {
+        "dx": -0.39,
+        "dy": 0.34
+      },
+      "evidence": "batch_rule_xy: Car pts_gain=+45.0% (-0.38,+0.32), Cyclist pts_gain=+72.2% (-0.40,+0.34); soi 3 box (s04f15:p1, s05f39:p29, s01f29:p33) xac nhan lech mat bang, sau sua het co L-XY va xac minh 2 box khac OK",
+      "verdict": "Release",
+      "root_cause": "cảm biến",
+      "opened": 5,
+      "final_file": "lo1_fixed.json"
+    },
+    "lo2": {
+      "flag": false,
+      "type": "L-NONE",
+      "scope": "",
+      "fix": {},
+      "evidence": "khong chi so nao vuot nguong (Car 4.39x1.83x1.56m, base-g=+0.079m, XY gain=+0.6%, yaw aligned 80%); soi 5 box (Car/Truck/Cyclist/Pedestrian) 5/5 OK",
+      "verdict": "Release",
+      "root_cause": "",
+      "opened": 5,
+      "final_file": ""
+    },
+    "lo3": {
+      "flag": true,
+      "type": "L-YAW",
+      "scope": "Cyclist",
+      "fix": {
+        "dyaw": 3.1416
+      },
+      "evidence": "batch_rule_yaw: 7/10 (70.0%) cap Cyclist-Car cung truc <8m nguoc huong >135 deg, PCA err 4.6 deg; soi 3 Cyclist (s03f14:p25, s03f45:p3, s01f33:p3) xac nhan nguoc 180 deg, sau sua (+pi) giam con 3/10 va xac minh 2 box khac OK",
+      "verdict": "Release",
+      "root_cause": "quy trình",
+      "opened": 5,
+      "final_file": "lo3_fixed.json"
+    },
+    "lo4": {
+      "flag": true,
+      "type": "L-SIZE",
+      "scope": "Car",
+      "fix": {
+        "scale_l": 1.176,
+        "scale_w": 1.176,
+        "scale_h": 1.176,
+        "keep_base": true
+      },
+      "evidence": "batch_rule_size: Car med_lwh=[3.54,1.49,1.27]m, inside_t43=0.0% (n=135), thu nho ~0.85x giu day; soi 3 Car (s02f06:p13, s02f27:p9, s03f52:p3) xac nhan, sau sua scale 1.176x keep-base dat [4.16,1.75,1.50]m (64.4% Bang 4.3) va xac minh 2 box khac OK",
+      "verdict": "Release",
+      "root_cause": "model",
+      "opened": 5,
+      "final_file": "lo4_fixed.json"
+    },
+    "lo5": {
+      "flag": false,
+      "type": "L-NONE",
+      "scope": "",
+      "fix": {},
+      "evidence": "khong chi so nao vuot nguong (Car 4.12x1.74x1.50m, base-g=+0.143m, XY gain=+0.9%, yaw opp=23%); soi 5 box (gom Pedestrian tren via he s01f18:p21) 5/5 OK",
+      "verdict": "Release",
+      "root_cause": "",
+      "opened": 5,
+      "final_file": ""
+    },
+    "lo6": {
+      "flag": true,
+      "type": "L-Z",
+      "scope": "ALL",
+      "fix": {
+        "dz": -0.44
+      },
+      "evidence": "batch_rule_base: Car base-g=+0.518m (E2=71.1%), Cyclist +0.555m (E2=67.8%), bay cao ~+0.44m; soi 3 box (s01f43:p10, s01f56:p3, s02f34:p4) xac nhan goc nhin ben, sau sua dz=-0.44m giam con +0.078m/+0.115m va xac minh 2 box khac OK",
+      "verdict": "Release",
+      "root_cause": "cảm biến",
+      "opened": 5,
+      "final_file": "lo6_fixed.json"
+    }
+  }
+}

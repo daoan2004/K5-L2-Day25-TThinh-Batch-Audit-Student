@@ -11,9 +11,9 @@ Mỗi người một dòng. Giữ nguyên cột MSSV vì `labkit` đối chiếu
 
 | MSSV | Họ và tên | Mã vai | Phần việc |
 | --- | --- | --- | --- |
-| 2A202603279 | Nguyễn Minh Triết | P1 | Phụ trách hướng dẫn: kế hoạch, mã lỗi, luật quyết định, nguyên nhân gốc; giữ task lo1, lo2 (Vòng 1) |
-| 2A202603308 | Nguyễn Hữu Thịnh | P2 | Phụ trách nhật ký & QC: `audit_log.csv`, `fix_log.csv`, báo cáo lỗi model, phiếu lỗi, `qc.csv`, `decision.md`; giữ task lo3, lo4 (Vòng 1) |
-| 2A202603264 | Đào Bình An | P3 | Phụ trách script & máy chung: `batch_checks.py`, `fix_lot.py`, chạy tổng hợp 6 lô; giữ task lo5, lo6 (Vòng 1) |
+| 202603279 | Nguyễn Minh Triết (2A202603279) | P1 | Phụ trách hướng dẫn: kế hoạch, mã lỗi, luật quyết định, nguyên nhân gốc; giữ task lo1, lo2 (Vòng 1) |
+| 202603308 | Nguyễn Hữu Thịnh (2A202603308) | P2 | Phụ trách nhật ký & QC: `audit_log.csv`, `fix_log.csv`, báo cáo lỗi model, phiếu lỗi, `qc.csv`, `decision.md`; giữ task lo3, lo4 (Vòng 1) |
+| 202603264 | Đào Bình An (2A202603264) | P3 | Phụ trách script & máy chung: `batch_checks.py`, `fix_lot.py`, chạy tổng hợp 6 lô; giữ task lo5, lo6 (Vòng 1) |
 
 ## Chia vòng
 
