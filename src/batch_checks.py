@@ -109,22 +109,178 @@ def rule_points(box, ctx):
 # ---- Lot rules. Each returns {"flag", "type", "evidence"}. ----
 
 def batch_rule_base(lot, ctx):
-    """Example: median box base per class against REF_BASE. Threshold 0.25 m is a placeholder."""
+    """Detect systematic vertical shift (L-Z) using local ground_z and REF_BASE."""
     evidence, flag = {}, False
     for cls, ref in REF_BASE.items():
-        values = [base(b) for b in lot if b["label"] == cls]
-        if len(values) < 5:
+        group = [b for b in lot if b["label"] == cls]
+        if len(group) < 5:
             continue
-        median = round(statistics.median(values), 3)
-        evidence[f"median_base_{cls.lower()}"] = median
-        evidence[f"n_{cls.lower()}"] = len(values)
-        if abs(median - ref) > 0.25:
+        bases = [base(b) for b in group]
+        med_base = round(statistics.median(bases), 3)
+        evidence[f"median_base_{cls.lower()}"] = med_base
+        evidence[f"n_{cls.lower()}"] = len(group)
+        diffs = []
+        for b in group:
+            g = ctx.ground_z(b)
+            if g is not None:
+                diffs.append(base(b) - g)
+        if len(diffs) >= 5:
+            med_diff = round(statistics.median(diffs), 3)
+            evidence[f"median_base_minus_ground_{cls.lower()}"] = med_diff
+            evidence[f"n_ground_{cls.lower()}"] = len(diffs)
+            # Require sufficient sample size (n>=15); Cyclist/Pedestrian sit higher on curbs than Car
+            thresh = 0.30 if cls in ("Car", "Truck", "Bus") else 0.35
+            if len(diffs) >= 15 and abs(med_diff) > thresh and abs(med_base - ref) > 0.25:
+                flag = True
+                evidence[f"flagged_cls_{cls.lower()}"] = True
+        elif len(group) >= 15 and abs(med_base - ref) > 0.35:
             flag = True
             evidence[f"ref_{cls.lower()}"] = ref
     return {"flag": flag, "type": "L-Z" if flag else "L-NONE", "evidence": evidence}
 
 
-# Add batch_rule_* for the other lot-level types you planned (L-YAW, L-SIZE, L-XY, ...).
+def batch_rule_size(lot, ctx):
+    """Detect systematic size scaling error (L-SIZE) via Table 4.3 bounds."""
+    evidence, flag = {}, False
+    for cls, bounds in SIZES.items():
+        group = [b for b in lot if b["label"] == cls]
+        if len(group) < 5:
+            continue
+        med_l = round(statistics.median(b["l"] for b in group), 3)
+        med_w = round(statistics.median(b["w"] for b in group), 3)
+        med_h = round(statistics.median(b["h"] for b in group), 3)
+        inside = sum(
+            all(low <= b[k] <= high for k, (low, high) in zip("lwh", bounds))
+            for b in group
+        )
+        inside_ratio = round(inside / len(group), 3)
+        key = cls.lower()
+        evidence[f"n_{key}"] = len(group)
+        evidence[f"median_lwh_{key}"] = [med_l, med_w, med_h]
+        evidence[f"inside_t43_{key}"] = inside_ratio
+
+        out_of_bounds = any(
+            not (low <= val <= high)
+            for val, (low, high) in zip((med_l, med_w, med_h), bounds)
+        )
+        if len(group) >= 15 and (inside_ratio < 0.25 or out_of_bounds):
+            flag = True
+            evidence[f"flagged_cls_{key}"] = True
+    return {"flag": flag, "type": "L-SIZE" if flag else "L-NONE", "evidence": evidence}
+
+
+def _xy_point_gain(boxes, ctx):
+    """Find optimal horizontal shift (dx, dy) maximizing LiDAR points inside boxes (above ground)."""
+    local_data = []
+    for b in boxes:
+        pts = ctx.points(b["frame"])
+        px, py, pz = pts[:, 0] - b["x"], pts[:, 1] - b["y"], pts[:, 2]
+        z_low = b["z"] - b["h"] / 2 + 0.20
+        z_high = b["z"] + b["h"] / 2
+        m = (np.abs(px) <= b["l"] / 2 + 1.5) & (np.abs(py) <= b["l"] / 2 + 1.5) & (pz >= z_low) & (pz <= z_high)
+        if np.any(m):
+            local_data.append((px[m], py[m], math.cos(b["yaw"]), math.sin(b["yaw"]), b["l"] / 2, b["w"] / 2))
+
+    def eval_shift(dx, dy):
+        tot = 0
+        for px, py, c, s, hl, hw in local_data:
+            rx, ry = px - dx, py - dy
+            u = np.abs(c * rx + s * ry)
+            v = np.abs(-s * rx + c * ry)
+            tot += int(np.count_nonzero((u <= hl) & (v <= hw)))
+        return tot
+
+    base_pts = eval_shift(0.0, 0.0)
+    best_pts, best_xy = base_pts, (0.0, 0.0)
+    for dx in (-0.8, -0.6, -0.4, -0.2, 0.0, 0.2, 0.4, 0.6, 0.8):
+        for dy in (-0.8, -0.6, -0.4, -0.2, 0.0, 0.2, 0.4, 0.6, 0.8):
+            sc = eval_shift(dx, dy)
+            if sc > best_pts:
+                best_pts = sc
+                best_xy = (dx, dy)
+    bx0, by0 = best_xy
+    for dx in (bx0 - 0.1, bx0 - 0.05, bx0, bx0 + 0.05, bx0 + 0.1):
+        for dy in (by0 - 0.1, by0 - 0.05, by0, by0 + 0.05, by0 + 0.1):
+            sc = eval_shift(dx, dy)
+            if sc > best_pts:
+                best_pts = sc
+                best_xy = (round(dx, 3), round(dy, 3))
+    gain = (best_pts - base_pts) / max(base_pts, 1)
+    return base_pts, best_xy, best_pts, round(gain, 3)
+
+
+def batch_rule_xy(lot, ctx):
+    """Detect systematic horizontal shift (L-XY) via LiDAR point-capture gain under uniform (dx, dy)."""
+    evidence, flag = {}, False
+    for cls in ("Car", "Cyclist"):
+        group = [b for b in lot if b["label"] == cls]
+        if len(group) < 15:
+            continue
+        base_pts, best_xy, best_pts, gain = _xy_point_gain(group, ctx)
+        mag = round(math.hypot(best_xy[0], best_xy[1]), 3)
+        key = cls.lower()
+        evidence[f"base_pts_{key}"] = base_pts
+        evidence[f"best_fix_dxy_{key}"] = list(best_xy)
+        evidence[f"best_pts_{key}"] = best_pts
+        evidence[f"pts_gain_{key}"] = gain
+        evidence[f"shift_mag_{key}"] = mag
+        if gain >= 0.30 and mag >= 0.25:
+            flag = True
+            evidence[f"flagged_cls_{key}"] = True
+    return {"flag": flag, "type": "L-XY" if flag else "L-NONE", "evidence": evidence}
+
+
+def _angle_diff_deg(a, b):
+    d = abs((a - b + math.pi) % math.tau - math.pi)
+    return math.degrees(d)
+
+
+def batch_rule_yaw(lot, ctx):
+    """Detect systematic 180-deg yaw reversal (L-YAW) on Cyclist vs collinear nearby Car within 8m."""
+    evidence, flag = {}, False
+    col_aln = col_opp = total_pairs = 0
+    for b in lot:
+        if b["label"] != "Cyclist":
+            continue
+        cars = [o for o in ctx.neighbors(b, 8.0) if o["label"] == "Car"]
+        if not cars:
+            continue
+        nearest = min(cars, key=lambda o: math.hypot(o["x"] - b["x"], o["y"] - b["y"]))
+        total_pairs += 1
+        deg = _angle_diff_deg(b["yaw"], nearest["yaw"])
+        if deg < 45.0:
+            col_aln += 1
+        elif deg > 135.0:
+            col_opp += 1
+    n_col = col_aln + col_opp
+    evidence["n_cyclist_car_pairs_8m"] = total_pairs
+    evidence["n_collinear_pairs_8m"] = n_col
+    evidence["collinear_aligned"] = col_aln
+    evidence["collinear_opposite"] = col_opp
+    if n_col >= 5:
+        opp_ratio = round(col_opp / n_col, 3)
+        evidence["collinear_opp_ratio"] = opp_ratio
+        if opp_ratio >= 0.60:
+            flag = True
+    return {"flag": flag, "type": "L-YAW" if flag else "L-NONE", "evidence": evidence}
+
+
+def batch_rule_e_rates(lot, ctx):
+    """Compute per-class box rule flag rates (E2, E3, E6) for cross-lot comparison."""
+    evidence = {}
+    for cls in SIZES:
+        group = [b for b in lot if b["label"] == cls]
+        if len(group) < 5:
+            continue
+        e2 = sum(1 for b in group if rule_base(b, ctx))
+        e3 = sum(1 for b in group if rule_size(b, ctx))
+        e6 = sum(1 for b in group if rule_points(b, ctx))
+        key = cls.lower()
+        evidence[f"n_{key}"] = len(group)
+        evidence[f"e2_rate_{key}"] = round(e2 / len(group), 3)
+        evidence[f"e3_rate_{key}"] = round(e3 / len(group), 3)
+        evidence[f"e6_rate_{key}"] = round(e6 / len(group), 3)
+    return {"flag": False, "type": "L-NONE", "evidence": evidence}
 
 
 def read_lot(path):
