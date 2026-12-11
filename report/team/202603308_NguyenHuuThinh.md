@@ -14,7 +14,16 @@
 | Một cảnh báo của script mà tôi cho là nhầm | Cảnh báo `L-SIZE` trên `lo2` (`Cyclist`) ở bản nháp đầu | `lo2` đến từ nguồn không có `pp_score`, `Cyclist` cao trung vị `1,48 m` (lọt Bảng 4.3 53,3%) nhưng ôm khít đỉnh LiDAR (`+0,137 m`) | Không sửa `lo2` để tránh phá hỏng lô sạch |
 | Một box tôi định giữ nguyên nhưng xem kỹ lại phải sửa | `lo1 s04f15:p1` (`Car`) trông vẫn chứa 894 điểm nhưng thực tế bị lệch sang một bên | Khi dịch `(-0.39, +0.34)`, số điểm LiDAR trong box tăng vọt `894 → 2779` | Luôn kiểm mật độ điểm quanh viền box, không chỉ đếm điểm bên trong |
 
-Một điều tôi đổi hoặc vẫn còn phân vân sau khi tự đối chiếu: Ban đầu định phân bổ sát nút 40 lượt soi, nhưng nhờ script lọc tốt nên cả nhóm chỉ tốn 30/40 lượt mà vẫn đủ 3 box Vòng 2 + 2 box Vòng 3 cho mọi lô.
+**Phần của tôi cho slide 4.** Ban đầu tôi định giữ box Car `lo1/s04f15:p1` vì có 894 điểm LiDAR bên trong. Khi dịch tâm −0,39 m theo X và +0,34 m theo Y, số điểm tăng lên 2.779. Hai box Car khác cũng tăng từ 139 lên 850 và từ 1.113 lên 1.759 điểm với cùng phép dịch. Tôi đổi đề xuất từ giữ nguyên box sang sửa độ lệch tâm của lô. Nhóm đã kiểm tra lại trên hai box khác ở vòng 3 trước khi giữ phép sửa. [Nhật ký mở box](../../ket-qua/audit_log.csv) · [Nhật ký sửa](../../ket-qua/fix_log.csv)
+
+## Kết quả QC tôi phụ trách
+
+| Lô sau sửa | Box đã xem | OK | Lỗi nhẹ | Lỗi chính | Lỗi nặng |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| lo3 | 13 | 10 | 1 E2 | 1 E2, 1 E6 | 0 |
+| lo4 | 8 | 6 | 2 E2 | 0 | 0 |
+
+Ở `lo3`, tôi ghi E2 cho Cyclist `s03f45:p5` vì đáy box cao hơn mặt đất 0,89 m. Box Car `s03f45:p6` chỉ có 2 điểm ở cự ly 27,4 m nên tôi ghi E6, nghi box ma. Mỗi mã lỗi chính xuất hiện một lần trong 13 box. Ở `lo4`, cả hai lỗi còn lại đều nhẹ. Hai lô đã hết cảnh báo lỗi cả lô sau sửa và đạt điều kiện **Release** theo luật QC của nhóm. [Mẫu QC](../../ket-qua/qc.csv) · [Quyết định của nhóm](../../ket-qua/decision.md)
 
 ## Exit ticket
 
@@ -24,7 +33,7 @@ Một điều tôi đổi hoặc vẫn còn phân vân sau khi tự đối chi�
 
 2. **Sau một phép sửa, bằng chứng nào cho bạn giữ hay hoàn tác? Nêu một chỉ số trước và sau sửa, và cách xác minh trên box khác.**
    - Giữ phép sửa khi chỉ số mục tiêu của `batch_report_sau_sua.json` trở về mức bình thường (hết cờ `L-*`), tổng cờ box giảm, không làm xấu các chỉ số khác và được xác nhận trực quan trên ít nhất 2 box mới (ngoài các box đã soi ở Vòng 2). Hoàn tác ngay nếu chỉ số sau sửa tệ hơn bản gốc hoặc box xác minh bị lệch ngược.
-   - Ví dụ ở `lo4` (`L-SIZE` trên `Car`) sau khi áp dụng `--scale-l/w/h 1.176 --keep-base`: trung vị kích thước `Car` tăng từ **`[3,54, 1,49, 1,27] m` lên `[4,16, 1,75, 1,50] m`** và tỉ lệ lọt Bảng 4.3 tăng từ **`0,0%` lên `64,4%`** (hết cờ `L-SIZE`, giữ nguyên đáy `-1,70 m`); xác minh Vòng 3 trên 2 box khác (`s04f07:p2` và `s04f27:p9`) thấy box ôm sát thân xe trên LiDAR.
+   - Ví dụ ở `lo4` (`L-SIZE` trên `Car`) sau khi áp dụng `--scale-l 1.176 --scale-w 1.176 --scale-h 1.176 --keep-base`: trung vị kích thước `Car` tăng từ **`[3,54, 1,49, 1,27] m` lên `[4,16, 1,75, 1,50] m`** và tỉ lệ lọt Bảng 4.3 tăng từ **`0,0%` lên `64,4%`** (hết cờ `L-SIZE`, giữ nguyên đáy `-1,70 m`); xác minh Vòng 3 trên 2 box khác (`s04f07:p2` và `s04f27:p9`) thấy box ôm sát thân xe trên LiDAR.
 
 3. **Nếu lô sau sửa chỉ còn 7 box đủ điều kiện QC, nhóm chọn quyết định gì và ghi ở đâu?**
-   - Nhóm xem hết toàn bộ 7 box đủ điều kiện, chọn quyết định **`Hold`** (và giữ `Hold` đến khi nộp bài), ghi `root_cause` hợp lệ và bổ sung trường **`"qc_shortfall"`** (nêu rõ chỉ còn 7 box trong bán kính 50 m sau sửa) vào **`ket-qua/diagnosis.json`**, đồng thời ghi giải thích trong `ket-qua/decision.md`.
+   - Nhóm xem hết toàn bộ 7 box đủ điều kiện, chọn quyết định **`Hold`** (và giữ `Hold` đến khi nộp bài), ghi `root_cause` hợp lệ và bổ sung trường **`"qc_shortfall"`** (nêu rõ chỉ còn 7 box trong bán kính 50 m sau sửa) vào **`ket-qua/diagnosis.json`**, đồng thời ghi giải thích trong `ket-qua/decision.md`. Nhóm bù mẫu từ lô khác để đủ 60 box nếu có thể. Nếu cả sáu lô cộng lại vẫn thiếu, nhóm xem hết và ghi số thực tế trong `decision.md`.
